@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terra Watch · Change Detection Workbench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F8F9FA;--card:#FFFFFF;--line:#CBD5E1;--line2:#E2E8F0;--ink:#0F172A;--mut:#475569;--faint:#64748B;
+  --accent:#1B4332;--accent2:#2D6A4F;--accentSoft:#E8F1EC;--chg:#DC2626;--amb:#D97706;--bad:#B91C1C;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:Inter,"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --shadow:0 1px 2px rgba(15,23,42,.06),0 1px 1px rgba(15,23,42,.03)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer}
+.mono{font-family:var(--mono)}
+
+/* top bar */
+.top{height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:var(--card);border-bottom:1px solid var(--line)}
+.mark{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;letter-spacing:-.01em}
+.mark svg{display:block}
+.mark small{font-weight:500;color:var(--mut);font-size:13px;padding-left:10px;margin-left:2px;border-left:1px solid var(--line)}
+.meta{font-family:var(--mono);font-size:11.5px;color:var(--faint)}
+
+/* workbench */
+.bench{display:grid;grid-template-columns:330px minmax(0,1fr) 340px;gap:16px;padding:16px 20px;align-items:start}
+@media(max-width:1280px){.bench{grid-template-columns:320px minmax(0,1fr)}.find{grid-column:1/-1}}
+@media(max-width:820px){.bench{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow)}
+.sec{padding:14px 16px;border-bottom:1px solid var(--line2)}
+.sec:last-child{border-bottom:0}
+.h{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 10px;font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.h span{font-family:var(--mono);text-transform:none;letter-spacing:0;font-weight:500;color:var(--faint)}
+
+/* upload tiles */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{position:relative;aspect-ratio:1/1;border:1px dashed var(--line);border-radius:6px;background:#FBFCFD;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;transition:border-color .15s,background .15s}
+.tile:hover,.tile.over{border-color:var(--accent);background:var(--accentSoft)}
+.tile.has{border-style:solid}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile img[hidden],.tile .ph[hidden]{display:none}
+.ph{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--mut);font-size:12px;text-align:center;padding:8px}
+.ph svg{color:var(--faint)}
+.ph b{color:var(--ink);font-weight:600;font-size:12.5px}
+.chip{position:absolute;left:6px;top:6px;font-family:var(--mono);font-size:10.5px;font-weight:600;background:#fff;border:1px solid var(--line);border-radius:4px;padding:1px 6px;color:var(--ink)}
+.fname{font-family:var(--mono);font-size:11px;color:var(--faint);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:14px}
+input[type=file]{display:none}
+
+/* parameters */
+.prm{margin-bottom:14px}
+.prm:last-child{margin-bottom:0}
+.prm label{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--ink);margin-bottom:6px}
+.prm label output{font-family:var(--mono);font-size:12.5px;color:var(--accent);font-weight:600}
+.prm .hint{font-size:11.5px;color:var(--faint);margin-top:4px}
+input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+input[type=number],input[type=text],input[type=password]{width:100%;height:32px;border:1px solid var(--line);border-radius:6px;padding:0 9px;background:#fff;color:var(--ink);font-family:var(--mono);font-size:12.5px}
+input:focus{outline:2px solid rgba(27,67,50,.18);border-color:var(--accent)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink)}
+.chk input{accent-color:var(--accent);width:15px;height:15px;margin:0}
+
+/* run */
+.btn{height:38px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:#fff;font-weight:600;font-size:14px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .15s}
+.btn:hover{background:var(--accent2);border-color:var(--accent2)}
+.btn:disabled{background:#94A3B8;border-color:#94A3B8;cursor:not-allowed}
+.btn2{height:30px;border-radius:6px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:12.5px;font-weight:500;padding:0 10px}
+.btn2:hover{border-color:var(--accent);color:var(--accent)}
+.spin{display:none;width:14px;height:14px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:r .8s linear infinite}
+.busy .spin{display:inline-block}
+@keyframes r{to{transform:rotate(360deg)}}
+.status{font-size:12px;color:var(--mut);margin-top:8px;min-height:16px}
+.pipe{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+.pipe li{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--faint)}
+.pipe li::before{content:"";width:8px;height:8px;border-radius:2px;border:1px solid var(--line);background:#fff;flex:none}
+.pipe li.on{color:var(--ink);font-weight:600}
+.pipe li.on::before{background:var(--amb);border-color:var(--amb)}
+.pipe li.done{color:var(--accent)}
+.pipe li.done::before{background:var(--accent);border-color:var(--accent)}
+.err{display:none;margin-top:10px;padding:9px 11px;border:1px solid #FCA5A5;background:#FEF2F2;color:var(--bad);border-radius:6px;font-size:12.5px;line-height:1.45}
+
+/* canvas pane */
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line2);flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:#fff;color:var(--mut);font-size:12.5px;font-weight:500;padding:6px 12px;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent);color:#fff}
+.seg button:hover:not(.on){color:var(--ink);background:#F1F5F9}
+.dl{display:flex;gap:6px;flex-wrap:wrap}
+.stage{position:relative;min-height:520px;display:flex;align-items:center;justify-content:center;padding:14px;
+  background-color:#F1F3F5;background-image:linear-gradient(#E2E8F0 1px,transparent 1px),linear-gradient(90deg,#E2E8F0 1px,transparent 1px);background-size:24px 24px}
+.stage canvas{max-width:100%;max-height:70vh;height:auto;display:block;border:1px solid var(--line);background:#fff}
+.empty{text-align:center;color:var(--mut);font-size:13px;max-width:320px;line-height:1.5}
+.empty svg{color:var(--faint);margin-bottom:8px}
+.empty b{display:block;color:var(--ink);font-size:14px;margin-bottom:4px}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line2)}
+@media(max-width:720px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{padding:12px 14px;border-right:1px solid var(--line2)}
+.stat:last-child{border-right:0}
+.stat span{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-bottom:4px}
+.stat b{font-family:var(--mono);font-size:18px;font-weight:600;color:var(--ink)}
+.lvl-none{color:var(--accent)!important}.lvl-low{color:var(--amb)!important}.lvl-moderate{color:#C2410C!important}.lvl-high{color:var(--chg)!important}
+.foot{padding:9px 14px;border-top:1px solid var(--line2);font-size:11.5px;color:var(--faint);font-family:var(--mono)}
+
+/* findings */
+.summary{margin:0;font-size:13.5px;line-height:1.6;color:var(--ink)}
+.scene{font-size:12px;color:var(--mut);margin:0 0 8px}
+.regions{display:flex;flex-direction:column}
+.rg{display:grid;grid-template-columns:22px 1fr;gap:10px;padding:11px 16px;border-top:1px solid var(--line2);cursor:pointer}
+.rg:first-child{border-top:0}
+.rg:hover{background:#F8FAFC}
+.rg.hl{background:#FEF7F2;box-shadow:inset 3px 0 0 var(--chg)}
+.num{width:22px;height:22px;border-radius:4px;color:#fff;font-family:var(--mono);font-size:11.5px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.rg .t{font-weight:600;font-size:13px;line-height:1.35}
+.rg .c{display:inline-block;font-size:11px;font-weight:500;color:var(--mut);margin-top:2px}
+.rg p{margin:4px 0 6px;font-size:12.5px;color:var(--mut);line-height:1.45}
+.kv{display:flex;gap:14px;font-family:var(--mono);font-size:11.5px;color:var(--ink)}
+.kv i{font-style:normal;color:var(--faint)}
+.none{padding:14px 16px;color:var(--mut);font-size:12.5px;line-height:1.5}
+.caveat{font-size:12px;color:var(--mut);line-height:1.5;margin:0}
+
+/* hidden key panel */
+.setup{position:fixed;inset:0;background:rgba(15,23,42,.35);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+.setup.on{display:flex}
+.setup .box{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;width:100%;max-width:380px;box-shadow:0 10px 30px rgba(15,23,42,.15)}
+.setup h3{margin:0 0 10px;font-size:14px}
+.setup .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.setup .row .btn{width:auto;height:30px;padding:0 14px;font-size:12.5px}
+[hidden]{display:none!important}
+.btn2:disabled{color:#94A3B8;border-color:#E2E8F0;cursor:not-allowed;background:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="mark">
+    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" rx="2" fill="none" stroke="#1B4332" stroke-width="1.6"/><path d="M1 8h20M1 15h20M8 1v20M15 1v20" stroke="#1B4332" stroke-width="1" opacity=".55"/><rect x="8" y="8" width="7" height="7" fill="#DC2626"/></svg>
+    Terra Watch <small>Change Detection Workbench</small>
+  </div>
+</header>
+
+<main class="bench">
+  <!-- LEFT: inputs and parameters -->
+  <aside class="panel">
+    <div class="sec">
+      <div class="h">Image pair <span>T1 → T2</span></div>
+      <div class="tiles">
+        <div>
+          <div class="tile" id="d1"><span class="chip">T1</span><input type="file" id="f1" accept="image/*">
+            <div class="ph" id="ph1"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><b>Before</b>Drop or click</div>
+            <img id="i1" alt="T1 before image" hidden></div>
+          <div class="fname" id="n1"></div>
+        </div>
+        <div>
+          <div class="tile" id="d2"><span class="chip">T2</span><input type="file" id="f2" accept="image/*">
+            <div class="ph" id="ph2"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><b>After</b>Drop or click</div>
+            <img id="i2" alt="T2 after image" hidden></div>
+          <div class="fname" id="n2"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="h">Detection</div>
+      <div class="prm"><label for="thr">Detection threshold <output id="vThr">0.50</output></label><input type="range" id="thr" min="0.10" max="0.90" step="0.05" value="0.50"></div>
+      <div class="prm"><label for="blob">Minimum blob size <output id="vBlob">15 px</output></label><input type="range" id="blob" min="1" max="500" step="1" value="15"></div>
+      <div class="prm"><label for="sm">Smoothing <output id="vSm">1</output></label><input type="range" id="sm" min="0" max="4" step="1" value="1"></div>
+      <div class="prm"><label class="chk" style="justify-content:flex-start"><input type="checkbox" id="norm" checked> Correct lighting difference</label></div>
+    </div>
+
+    <div class="sec">
+      <div class="h">Scale</div>
+      <div class="prm"><label for="up">Upscale factor <output id="vUp">1×</output></label><input type="range" id="up" min="1" max="4" step="1" value="1"></div>
+    </div>
+
+    <div class="sec">
+      <button class="btn" id="go" disabled><span class="spin"></span><span id="goTxt">Detect changes</span></button>
+      <div class="status" id="status">Add both images to begin.</div>
+      <ol class="pipe" id="steps">
+        <li class="step" data-s="0">Preprocess pair</li>
+        <li class="step" data-s="1">Analyse T1 against T2</li>
+        <li class="step" data-s="2">Build change mask</li>
+        <li class="step" data-s="3">Measure area</li>
+      </ol>
+      <div class="err" id="err" role="alert"></div>
+    </div>
+  </aside>
+
+  <!-- CENTER: canvas -->
+  <section class="panel">
+    <div class="toolbar">
+      <div class="seg" role="tablist">
+        <button class="tab on" data-v="overlay">Overlay</button>
+        <button class="tab" data-v="compare">Side by side</button>
+        <button class="tab" data-v="mask">Mask</button>
+        <button class="tab" data-v="heat">Difference</button>
+      </div>
+      <div class="dl">
+        <button class="btn2" id="dlMask" disabled>Mask PNG</button>
+        <button class="btn2" id="dlOver" disabled>Overlay PNG</button>
+        <button class="btn2" id="dlGeo" disabled>GeoJSON</button>
+        <button class="btn2" id="dlRep" disabled>Report</button>
+      </div>
+    </div>
+    <div class="stage">
+      <div class="empty" id="empty">
+        <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="3" stroke="currentColor" stroke-width="1.5"/><path d="M2 14h36M2 26h36M14 2v36M26 2v36" stroke="currentColor" stroke-width="1" opacity=".5"/><rect x="14" y="14" width="12" height="12" fill="#DC2626" opacity=".85"/></svg>
+        <b>No analysis yet</b>Load a T1 and T2 image on the left, then run detection. Changed regions will be outlined here.
+      </div>
+      <canvas id="cv" hidden></canvas>
+    </div>
+    <div class="stats">
+      <div class="stat"><span>Change level</span><b id="sLvl">—</b></div>
+      <div class="stat"><span>Regions</span><b id="sReg">—</b></div>
+      <div class="stat"><span>Area changed</span><b id="sPct">—</b></div>
+      <div class="stat"><span>Hectares</span><b id="sHa">—</b></div>
+      <div class="stat"><span>Time</span><b id="sTime">—</b></div>
+    </div>
+    <div class="foot" id="geoNote">CRS: pixel space</div>
+  </section>
+
+  <!-- RIGHT: findings -->
+  <aside class="panel find">
+    <div class="sec">
+      <div class="h">Findings</div>
+      <p class="scene" id="scene"></p>
+      <p class="summary" id="summary" style="color:var(--mut)">Results will appear here after a run.</p>
+    </div>
+    <div class="h" style="padding:12px 16px 0;margin:0">Changed regions <span id="regCount"></span></div>
+    <div class="regions" id="regions"></div>
+    <div class="sec" style="border-top:1px solid var(--line2)"><p class="caveat" id="caveat"></p></div>
+  </aside>
+</main>
+
+<div class="setup" id="setup" role="dialog" aria-modal="true" aria-labelledby="setupT">
+  <div class="box">
+    <h3 id="setupT">Access key</h3>
+    <input type="password" id="secret" placeholder="Paste the key" autocomplete="off">
+    <p class="status" id="saved" style="display:none;color:var(--accent)">Saved in this browser.</p>
+    <div class="row"><button class="btn2" id="kDel">Remove</button><button class="btn2" id="kClose">Close</button><button class="btn" id="kSave">Save</button></div>
+  </div>
+</div>
+
+<script>
+
+/* ===================== internal configuration ===================== */
+// Optional: put the key here to ship it with the page. Otherwise press Ctrl+Shift+K on the page.
+const BUILT_IN_KEY = '';
+const MODEL = 'gemini-2.5-flash';
+const ENDPOINT = m => 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent';
+const KEY_STORE = 'tw_access_key';
+const GSD_M = 0.5;        // ground sampling distance (m per pixel), LEVIR-CD default
+const SEND_MAX = 1280;     // longest side of images sent for analysis
+const PROC_MAX = 2048;     // longest side of the local processing canvas
+
+const SYSTEM_PROMPT = `You are the change-analysis engine of Terra Watch, a temporal land-use change detection system for remote-sensing and aerial imagery.
+
+INPUT
+You receive exactly two images of the same location:
+- Image 1 = T1, the EARLIER image (before).
+- Image 2 = T2, the LATER image (after).
+They are intended to be co-registered (same area, same framing). They may differ in lighting, season, shadows, colour balance, haze and small misalignment.
+
+HOW TO PROCESS THE IMAGES
+1. Study T1 and T2 separately: identify the scene type (urban, peri-urban, rural, agricultural, forest, water body, industrial, mixed) and the main features (buildings, roads, open land, vegetation, water, vehicles).
+2. Compare T1 with T2 position by position, systematically across the whole frame (top-left to bottom-right). Look for STRUCTURAL changes:
+   - new_construction: a building or structure present in T2 but not in T1 (including under-construction footprints and foundations)
+   - demolition: a structure present in T1 but missing in T2
+   - road_or_paving: new or removed roads, tracks, parking areas or paved surfaces
+   - land_clearing: vegetation or soil cleared or excavated, earthworks
+   - vegetation_loss: trees or green cover removed
+   - vegetation_gain: new trees, plantations or green cover
+   - water_change: a water body that appeared, disappeared, expanded or shrank
+   - other: any other real physical change (describe it)
+3. IGNORE nuisance differences, which are NOT changes: overall brightness or colour shifts, sun angle and shadow length, seasonal greenness of the same vegetation, haze or clouds, image noise or compression, slight misregistration, and moving vehicles or people.
+4. Each changed region must be one spatially contiguous area. Merge adjacent pieces of the same change into one region. Do not report the same change twice. Report at most 25 regions, largest and most certain first.
+5. For each region give a tight bounding box in IMAGE 2 (T2) coordinates as box_2d = [ymin, xmin, ymax, xmax], integers normalised to 0-1000, where (0,0) is the top-left corner of the image and 1000 is the full height or width.
+6. Give each region a confidence between 0 and 1: 0.9 or more = clearly visible and certain; 0.6-0.9 = likely; 0.3-0.6 = possible; below 0.3 = do not report.
+7. Be conservative and honest. If the two images show no real change, return an empty regions list and say so. If the images do not show the same place, or are not overhead or scene images, set same_location to false and explain in caveats. Never invent changes.
+
+OUTPUT
+Return ONLY a JSON object that matches the response schema. Write every text field in clear, plain English for a non-specialist (an urban planner or a teacher):
+- summary: 2-4 sentences on what changed between T1 and T2, where in the image, and how much (approximate share of the frame).
+- scene_type: short description of the scene.
+- overall_change_level: none, low, moderate or high.
+- regions: the list described above; description = one sentence saying what is in T1 at that spot, what is in T2, and why it is a real change.
+- unchanged_features: one sentence on the main features that stayed the same.
+- caveats: anything that limits the analysis (lighting, cloud, blur, misalignment, low resolution), or an empty string.`;
+
+const RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    same_location: {type: 'BOOLEAN'},
+    scene_type: {type: 'STRING'},
+    overall_change_level: {type: 'STRING', enum: ['none', 'low', 'moderate', 'high']},
+    summary: {type: 'STRING'},
+    regions: {type: 'ARRAY', items: {type: 'OBJECT', properties: {
+      label: {type: 'STRING', enum: ['new_construction','demolition','road_or_paving','land_clearing','vegetation_loss','vegetation_gain','water_change','other']},
+      title: {type: 'STRING'},
+      description: {type: 'STRING'},
+      box_2d: {type: 'ARRAY', items: {type: 'INTEGER'}},
+      confidence: {type: 'NUMBER'}
+    }, required: ['label','title','description','box_2d','confidence'], propertyOrdering: ['label','title','description','box_2d','confidence']}},
+    unchanged_features: {type: 'STRING'},
+    caveats: {type: 'STRING'}
+  },
+  required: ['same_location','scene_type','overall_change_level','summary','regions','unchanged_features','caveats'],
+  propertyOrdering: ['same_location','scene_type','overall_change_level','summary','regions','unchanged_features','caveats']
+};
+
+const LABELS = {new_construction:'New construction', demolition:'Demolition', road_or_paving:'Road / paving', land_clearing:'Land clearing', vegetation_loss:'Vegetation loss', vegetation_gain:'Vegetation gain', water_change:'Water change', other:'Other change'};
+const COLORS = {new_construction:'#DC2626', demolition:'#B91C1C', road_or_paving:'#D97706', land_clearing:'#B45309', vegetation_loss:'#C2410C', vegetation_gain:'#D97706', water_change:'#D97706', other:'#D97706'};
+
+/* ===================== state ===================== */
+const $ = id => document.getElementById(id);
+const img = {1: null, 2: null};
+let R = null, view = 'overlay', hl = -1;
+
+/* ===================== hidden key panel ===================== */
+function getKey(){ if (BUILT_IN_KEY) return BUILT_IN_KEY; try { return localStorage.getItem(KEY_STORE) || ''; } catch (e) { return ''; } }
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.shiftKey && (e.key === 'K' || e.key === 'k')) { e.preventDefault(); $('secret').value = (()=>{try{return localStorage.getItem(KEY_STORE)||''}catch(_){return ''}})(); $('saved').style.display='none'; $('setup').classList.add('on'); setTimeout(()=>$('secret').focus(),0); }
+  if (e.key === 'Escape') $('setup').classList.remove('on');
+});
+$('kClose').onclick = () => $('setup').classList.remove('on');
+$('kSave').onclick = () => { try { localStorage.setItem(KEY_STORE, $('secret').value.trim()); } catch (e) {} $('saved').style.display='block'; ready(); };
+$('kDel').onclick = () => { try { localStorage.removeItem(KEY_STORE); } catch (e) {} $('secret').value=''; ready(); };
+
+/* ===================== inputs ===================== */
+function slot(n){
+  const d = $('d'+n), f = $('f'+n);
+  d.onclick = () => f.click();
+  d.ondragover = e => { e.preventDefault(); d.classList.add('over'); };
+  d.ondragleave = () => d.classList.remove('over');
+  d.ondrop = e => { e.preventDefault(); d.classList.remove('over'); if (e.dataTransfer.files[0]) load(n, e.dataTransfer.files[0]); };
+  f.onchange = () => { if (f.files[0]) load(n, f.files[0]); f.value=''; };
+}
+function load(n, file){
+  if (!file.type.startsWith('image/')) return showErr('Please choose an image file.');
+  const url = URL.createObjectURL(file), im = new Image();
+  im.onload = () => { img[n] = im; $('i'+n).src = url; $('i'+n).hidden = false; $('ph'+n).hidden = true; $('d'+n).classList.add('has'); $('n'+n).textContent = file.name + ' · ' + im.naturalWidth + '×' + im.naturalHeight; ready(); };
+  im.onerror = () => showErr('That file could not be opened as an image.');
+  im.src = url;
+}
+slot(1); slot(2);
+const fmt = {thr: v => (+v).toFixed(2), blob: v => v + ' px', sm: v => v, up: v => v + '×'};
+[['thr','vThr'],['blob','vBlob'],['sm','vSm'],['up','vUp']].forEach(([i,o]) => $(i).addEventListener('input', () => { $(o).textContent = fmt[i]($(i).value); }));
+// Re-process locally (no new analysis) when post-processing settings change
+['thr','blob','sm','norm'].forEach(id => $(id).addEventListener('change', () => { if (R) { postProcess(); draw(); } }));
+
+function ready(){
+  const ok = img[1] && img[2];
+  $('go').disabled = !ok || $('go').classList.contains('busy');
+  if (!$('go').classList.contains('busy')) $('status').textContent = !ok ? 'Add both images to begin.' : 'Ready.';
+}
+function showErr(m){ $('err').textContent = m; $('err').style.display = 'block'; }
+function step(i){ document.querySelectorAll('.step').forEach(s => { const k = +s.dataset.s; s.classList.toggle('on', k === i); s.classList.toggle('done', k < i); }); }
+
+/* ===================== image helpers ===================== */
+function canvasOf(im, W, H){ const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', {willReadFrequently: true}); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, W, H); return c; }
+function jpegB64(c){ return c.toDataURL('image/jpeg', 0.85).split(',')[1]; }
+function boxBlur(src, W, H, r){
+  if (r <= 0) return src;
+  const t = new Float32Array(W*H), o = new Float32Array(W*H), k = 2*r+1;
+  for (let y=0;y<H;y++){ const row=y*W; let a=0; for(let x=-r;x<=r;x++) a+=src[row+Math.min(W-1,Math.max(0,x))];
+    for(let x=0;x<W;x++){ t[row+x]=a/k; a+=src[row+Math.min(W-1,x+r+1)]-src[row+Math.max(0,x-r)]; } }
+  for (let x=0;x<W;x++){ let a=0; for(let y=-r;y<=r;y++) a+=t[Math.min(H-1,Math.max(0,y))*W+x];
+    for(let y=0;y<H;y++){ o[y*W+x]=a/k; a+=t[Math.min(H-1,y+r+1)*W+x]-t[Math.max(0,y-r)*W+x]; } }
+  return o;
+}
+
+/* ===================== analysis request ===================== */
+async function analyse(c1, c2){
+  // Hosted (http/https): use the server function, which holds the key as an environment variable.
+  // Opened as a local file: fall back to a key saved with Ctrl+Shift+K.
+  const hosted = location.protocol.startsWith('http');
+  const key = getKey();
+  if (!hosted && !key) throw new Error('This page is not set up yet.');
+  const body = {
+    systemInstruction: {parts: [{text: SYSTEM_PROMPT}]},
+    contents: [{role: 'user', parts: [
+      {text: 'Image 1 (T1, earlier):'}, {inline_data: {mime_type: 'image/jpeg', data: jpegB64(c1)}},
+      {text: 'Image 2 (T2, later):'}, {inline_data: {mime_type: 'image/jpeg', data: jpegB64(c2)}},
+      {text: 'Compare T1 and T2 and report every real change as instructed.'}
+    ]}],
+    generationConfig: {temperature: 0.1, responseMimeType: 'application/json', responseSchema: RESPONSE_SCHEMA}
+  };
+  let r;
+  try { r = hosted
+    ? await fetch('/api/analyze', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
+    : await fetch(ENDPOINT(MODEL), {method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': key}, body: JSON.stringify(body)}); }
+  catch (e) { throw new Error('Could not reach the analysis service. Check the internet connection.'); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(r.status === 500 && hosted ? 'The server is not configured yet (missing key).' : r.status === 413 ? 'The images are too large. Try smaller images.' : r.status === 400 || r.status === 403 ? 'The access key was not accepted. Check it in the setup panel.' : r.status === 429 ? 'Too many requests right now. Wait a minute and try again.' : 'The analysis failed (error ' + r.status + '). Please try again.');
+  const txt = ((((data.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('');
+  let out;
+  try { out = JSON.parse(txt.replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch (e) { throw new Error('The analysis returned an unreadable result. Please try again.'); }
+  out.regions = (out.regions || []).filter(g => Array.isArray(g.box_2d) && g.box_2d.length === 4);
+  return out;
+}
+
+/* ===================== local mask inside reported regions ===================== */
+function postProcess(){
+  const {W, H, A, B, k} = R;
+  const thr = +$('thr').value, minBlob = Math.max(1, Math.round(+$('blob').value * k * k)), r = +$('sm').value;
+  const gsd = GSD_M / k;  // per processed pixel, as in the report's upscale rule
+
+  // colour difference, optional global lighting correction
+  const n = W*H, dA = new Float32Array(n), shift = [0,0,0];
+  if ($('norm').checked){ const s=[0,0,0]; for(let i=0,j=0;i<n;i++,j+=4){ for(let c=0;c<3;c++) s[c]+=A[j+c]-B[j+c]; } for(let c=0;c<3;c++) shift[c]=s[c]/n; }
+  for (let i=0,j=0;i<n;i++,j+=4){ const dr=A[j]-B[j]-shift[0], dg=A[j+1]-B[j+1]-shift[1], db=A[j+2]-B[j+2]-shift[2]; dA[i]=Math.sqrt(dr*dr+dg*dg+db*db); }
+  const d = boxBlur(dA, W, H, r);
+
+  // adaptive pixel threshold from the whole frame (mean + 1.5 sd, at least 18)
+  let m=0; for(let i=0;i<n;i++) m+=d[i]; m/=n; let v=0; for(let i=0;i<n;i++) v+=(d[i]-m)**2; const sd=Math.sqrt(v/n);
+  const pixT = Math.max(18, m + 1.5*sd);
+
+  const regions = R.raw.regions.filter(g => (+g.confidence || 0) >= thr).map(g => {
+    const [y0,x0,y1,x1] = g.box_2d.map(Number);
+    const bx = {x0: Math.max(0, Math.floor(Math.min(x0,x1)/1000*W)), x1: Math.min(W, Math.ceil(Math.max(x0,x1)/1000*W)),
+                y0: Math.max(0, Math.floor(Math.min(y0,y1)/1000*H)), y1: Math.min(H, Math.ceil(Math.max(y0,y1)/1000*H))};
+    return {...g, bx};
+  }).filter(g => g.bx.x1 > g.bx.x0 && g.bx.y1 > g.bx.y0);
+
+  // candidate pixels: difference above threshold AND inside a reported region
+  const cand = new Uint8Array(n), owner = new Int16Array(n).fill(-1);
+  regions.forEach((g, gi) => { for(let y=g.bx.y0;y<g.bx.y1;y++) for(let x=g.bx.x0;x<g.bx.x1;x++){ const i=y*W+x; if (d[i] > pixT){ cand[i]=1; if (owner[i] < 0) owner[i]=gi; } } });
+
+  // remove connected components smaller than the minimum blob size (8-connected, as in the report)
+  const mask = new Uint8Array(n), seen = new Uint8Array(n), st = new Int32Array(n);
+  for (let s=0;s<n;s++){
+    if (!cand[s] || seen[s]) continue;
+    let sp=0; const comp=[]; st[sp++]=s; seen[s]=1;
+    while (sp){ const p=st[--sp]; comp.push(p); const x=p%W, y=(p-x)/W;
+      for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++){ if(!dx&&!dy) continue; const xx=x+dx, yy=y+dy; if(xx<0||yy<0||xx>=W||yy>=H) continue; const q=yy*W+xx; if(cand[q]&&!seen[q]){ seen[q]=1; st[sp++]=q; } } }
+    if (comp.length >= minBlob) for (const p of comp) mask[p]=1;
+  }
+
+  // per-region measured pixels; when the region is a real change without a brightness signal, fall back to its box
+  let total = 0;
+  regions.forEach((g) => { g.px = 0; g.boxPx = (g.bx.x1-g.bx.x0)*(g.bx.y1-g.bx.y0); });
+  for (let i=0;i<n;i++) if (mask[i]){ total++; const o=owner[i]; if (o>=0) regions[o].px++; }
+  regions.forEach(g => { g.fallback = g.px < 0.03*g.boxPx; if (g.fallback){ for(let y=g.bx.y0;y<g.bx.y1;y++) for(let x=g.bx.x0;x<g.bx.x1;x++){ const i=y*W+x; if(!mask[i]){ mask[i]=1; total++; } } g.px = g.boxPx; } g.ha = g.px * gsd * gsd / 10000; });
+
+  Object.assign(R, {d, mask, regions, total, gsd, pixT, minBlob});
+  renderSide();
+}
+
+/* ===================== rendering ===================== */
+function renderSide(){
+  const o = R.raw, lvl = (o.overall_change_level || 'none');
+  $('sLvl').textContent = lvl[0].toUpperCase() + lvl.slice(1); $('sLvl').className = 'lvl-' + lvl;
+  $('sReg').textContent = R.regions.length;
+  $('sPct').textContent = (100 * R.total / (R.W * R.H)).toFixed(2) + '%';
+  const ha = R.total * R.gsd * R.gsd / 10000; $('sHa').textContent = ha < 0.01 ? ha.toFixed(4) : ha.toFixed(3);
+  $('sTime').textContent = R.ms ? (R.ms / 1000).toFixed(1) + ' s' : '—';
+  $('scene').textContent = o.scene_type ? 'Scene: ' + o.scene_type : '';
+  $('summary').textContent = o.summary || '';
+  $('summary').style.color = '';
+  $('regCount').textContent = R.regions.length + ' shown';
+  const box = $('regions'); box.innerHTML = '';
+  if (!R.regions.length){ const p = document.createElement('div'); p.className='none'; p.textContent = o.regions.length ? 'No region reaches the current detection threshold. Lower the threshold to see weaker changes.' : 'No real change was found between the two images.'; box.append(p); }
+  R.regions.forEach((g, i) => {
+    const col = COLORS[g.label] || '#D97706';
+    const el = document.createElement('div'); el.className = 'rg' + (i === hl ? ' hl' : '');
+    const num = document.createElement('div'); num.className = 'num'; num.style.background = col; num.textContent = i + 1;
+    const body = document.createElement('div');
+    const t = document.createElement('div'); t.className = 't'; t.textContent = g.title || LABELS[g.label] || 'Change';
+    const c = document.createElement('span'); c.className = 'c'; c.textContent = LABELS[g.label] || 'Change';
+    const p = document.createElement('p'); p.textContent = g.description || '';
+    const kv = document.createElement('div'); kv.className = 'kv';
+    [['conf', (+g.confidence||0).toFixed(2)], ['area', (g.ha < 0.01 ? g.ha.toFixed(4) : g.ha.toFixed(3)) + ' ha'], ['px', g.px.toLocaleString() + (g.fallback ? '*' : '')]].forEach(([a2,b2]) => { const s = document.createElement('span'); const k = document.createElement('i'); k.textContent = a2 + ' '; s.append(k, document.createTextNode(b2)); kv.append(s); });
+    body.append(t, c, p, kv); el.append(num, body);
+    el.onclick = () => { hl = (hl === i ? -1 : i); renderSide(); draw(); };
+    box.append(el);
+  });
+  const cav = [o.same_location === false ? 'The two images may not show the same place, so the comparison may not be meaningful.' : '', o.caveats || '', o.unchanged_features ? 'Unchanged: ' + o.unchanged_features : ''].filter(Boolean).join(' ');
+  $('caveat').textContent = cav;
+  const lat = NaN, lon = NaN;
+  $('geoNote').textContent = 'CRS: ' + ((isFinite(lat) && isFinite(lon)) ? 'approx. local projection from ' + lat.toFixed(5) + ', ' + lon.toFixed(5) : 'pixel space') + '   ·   GSD ' + GSD_M + ' m/px   ·   pixel threshold ' + R.pixT.toFixed(1) + '   ·   min blob ' + R.minBlob + ' px' + (R.regions.some(g => g.fallback) ? '   ·   * area from box' : '');
+}
+
+function draw(){
+  if (!R) return;
+  const {W, H, A, B, mask, d, pixT} = R, c = $('cv'), x = c.getContext('2d');
+  if (view === 'compare'){ c.width = W*2 + 12; c.height = H; x.fillStyle = '#FFFFFF'; x.fillRect(0,0,c.width,H);
+    x.putImageData(new ImageData(new Uint8ClampedArray(A), W, H), 0, 0); x.putImageData(new ImageData(new Uint8ClampedArray(B), W, H), W+12, 0);
+    label(x, 'T1 · Before', 10, 10); label(x, 'T2 · After', W+22, 10); return; }
+  c.width = W; c.height = H;
+  const im = x.createImageData(W, H), o = im.data;
+  for (let i=0,j=0;i<W*H;i++,j+=4){
+    if (view === 'mask'){ const v = mask[i]?255:0; o[j]=o[j+1]=o[j+2]=v; }
+    else if (view === 'heat'){ const t = Math.min(1, d[i]/(pixT*2)); o[j]=Math.min(255,510*t); o[j+1]=Math.min(255,510*Math.max(0,t-.5)); o[j+2]=60*(1-t); }
+    else { if (mask[i]){ o[j]=.45*B[j]+.55*220; o[j+1]=.45*B[j+1]+.55*38; o[j+2]=.45*B[j+2]+.55*38; } else { o[j]=B[j]; o[j+1]=B[j+1]; o[j+2]=B[j+2]; } }
+    o[j+3]=255;
+  }
+  x.putImageData(im, 0, 0);
+  if (view === 'overlay') R.regions.forEach((g, i) => {
+    const col = COLORS[g.label] || '#D97706', lw = Math.max(2, Math.round(W/400));
+    x.strokeStyle = col; x.lineWidth = i === hl ? lw*2 : lw; x.setLineDash(i === hl || hl < 0 ? [] : [6,4]);
+    x.strokeRect(g.bx.x0 + .5, g.bx.y0 + .5, g.bx.x1 - g.bx.x0, g.bx.y1 - g.bx.y0); x.setLineDash([]);
+    label(x, String(i+1), g.bx.x0, Math.max(0, g.bx.y0 - Math.max(18, W/40)), col);
+  });
+}
+function label(x, t, px, py, bg){
+  const fs = Math.max(12, Math.round(x.canvas.height/42)); x.font = '600 ' + fs + 'px "JetBrains Mono",ui-monospace,monospace';
+  const w = x.measureText(t).width + fs*.8; x.fillStyle = bg || '#0F172A'; x.fillRect(px, py, w, fs*1.5);
+  x.fillStyle = '#FFFFFF'; x.fillText(t, px + fs*.4, py + fs*1.1);
+}
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => { view = t.dataset.v; document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b === t)); draw(); });
+
+/* ===================== run ===================== */
+$('go').onclick = async () => {
+  $('err').style.display = 'none';
+  const btn = $('go'); btn.classList.add('busy'); btn.disabled = true; $('goTxt').textContent = 'Analysing…';
+  const t0 = performance.now();
+  try {
+    step(0); $('status').textContent = 'Preparing images…';
+    const k = +$('up').value, w = img[1].naturalWidth, h = img[1].naturalHeight;
+    const warn = Math.abs(w/h - img[2].naturalWidth/img[2].naturalHeight) > 0.02 ? ' The two images have different proportions; the later image was resized to match.' : '';
+    const s = Math.min(k, PROC_MAX / Math.max(w, h)), W = Math.round(w*s), H = Math.round(h*s);
+    const c1 = canvasOf(img[1], W, H), c2 = canvasOf(img[2], W, H);
+    const ss = Math.min(1, SEND_MAX / Math.max(W, H)), sw = Math.round(W*ss), sh = Math.round(H*ss);
+    const s1 = canvasOf(c1, sw, sh), s2 = canvasOf(c2, sw, sh);
+
+    step(1); $('status').textContent = 'Analysing the image pair…';
+    const raw = await analyse(s1, s2);
+
+    step(2); $('status').textContent = 'Building the change mask…';
+    await new Promise(r => setTimeout(r, 20));
+    R = {raw, W, H, k: W / w, A: c1.getContext('2d').getImageData(0,0,W,H).data, B: c2.getContext('2d').getImageData(0,0,W,H).data};
+    step(3); postProcess(); R.ms = performance.now() - t0; renderSide();
+    step(4); hl = -1; view = 'overlay'; document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.v === 'overlay'));
+    $('empty').hidden = true; $('cv').hidden = false; ['dlMask','dlOver','dlGeo','dlRep'].forEach(id => $(id).disabled = false); draw();
+    $('status').textContent = 'Done.' + warn;
+  } catch (e) { showErr(e.message); step(-1); $('status').textContent = ''; }
+  finally { btn.classList.remove('busy'); $('goTxt').textContent = 'Detect changes'; ready(); }
+};
+
+/* ===================== exports ===================== */
+function save(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1500); }
+function savePng(v, name){ const prev = view; view = v; draw(); $('cv').toBlob(b => { save(b, name); view = prev; draw(); }, 'image/png'); }
+$('dlMask').onclick = () => R && savePng('mask', 'terrawatch_mask.png');
+$('dlOver').onclick = () => R && savePng('overlay', 'terrawatch_overlay.png');
+$('dlGeo').onclick = () => {
+  if (!R) return;
+  const lat = NaN, lon = NaN, geo = isFinite(lat) && isFinite(lon);
+  const toC = (px, py) => { if (!geo) return [px, py]; const mx = px*R.gsd, my = py*R.gsd; return [lon + mx/(111320*Math.cos(lat*Math.PI/180)), lat - my/111320]; };
+  const fc = {type: 'FeatureCollection', features: R.regions.map((g, i) => ({type: 'Feature',
+    properties: {id: i+1, category: LABELS[g.label] || g.label, title: g.title, description: g.description, confidence: g.confidence, area_ha: +g.ha.toFixed(5), crs_note: geo ? 'approximate local projection from top-left pixel' : 'pixel coordinates'},
+    geometry: {type: 'Polygon', coordinates: [[toC(g.bx.x0,g.bx.y0), toC(g.bx.x1,g.bx.y0), toC(g.bx.x1,g.bx.y1), toC(g.bx.x0,g.bx.y1), toC(g.bx.x0,g.bx.y0)]]}}))};
+  save(new Blob([JSON.stringify(fc, null, 2)], {type: 'application/geo+json'}), 'terrawatch_changes.geojson');
+};
+$('dlRep').onclick = () => {
+  if (!R) return; const o = R.raw, ha = R.total * R.gsd * R.gsd / 10000;
+  const L = ['TERRA WATCH - CHANGE DETECTION REPORT', '', 'Scene: ' + (o.scene_type||''), 'Change level: ' + (o.overall_change_level||''), 'Changed regions: ' + R.regions.length,
+    'Area changed: ' + (100*R.total/(R.W*R.H)).toFixed(2) + '% of the frame (' + ha.toFixed(4) + ' ha at ' + GSD_M + ' m/px)', '',
+    'Summary', o.summary || '', '', 'Regions'];
+  R.regions.forEach((g,i) => L.push((i+1) + '. ' + (g.title||'') + ' [' + (LABELS[g.label]||g.label) + ', confidence ' + Math.round(g.confidence*100) + '%, ' + g.ha.toFixed(4) + ' ha]', '   ' + (g.description||'')));
+  if (o.unchanged_features) L.push('', 'Unchanged: ' + o.unchanged_features);
+  if (o.caveats) L.push('', 'Notes: ' + o.caveats);
+  L.push('', 'Settings: threshold ' + (+$('thr').value).toFixed(2) + ', minimum blob ' + $('blob').value + ' px, smoothing ' + $('sm').value + ', upscale ' + $('up').value + 'x');
+  save(new Blob([L.join('\n')], {type: 'text/plain;charset=utf-8'}), 'terrawatch_report.txt');
+};
+
+ready();
+
+</script>
+</body>
+</html>
