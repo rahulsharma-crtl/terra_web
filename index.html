@@ -37,11 +37,13 @@ button{font:inherit;cursor:pointer}
 .h span{font-family:var(--mono);text-transform:none;letter-spacing:0;font-weight:500;color:var(--faint)}
 
 /* upload tiles */
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tiles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.tiles>div{min-width:0}
 .tile{position:relative;aspect-ratio:1/1;border:1px dashed var(--line);border-radius:6px;background:#FBFCFD;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;transition:border-color .15s,background .15s}
 .tile:hover,.tile.over{border-color:var(--accent);background:var(--accentSoft)}
 .tile.has{border-style:solid}
-.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.tile .chip{z-index:1}
 .tile img[hidden],.tile .ph[hidden]{display:none}
 .ph{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--mut);font-size:12px;text-align:center;padding:8px}
 .ph svg{color:var(--faint)}
@@ -389,10 +391,16 @@ async function analyse(c1, c2){
     generationConfig: {temperature: 0.1, responseMimeType: 'application/json', responseSchema: RESPONSE_SCHEMA}
   };
   let r;
-  try { r = hosted
-    ? await fetch('/api/analyze', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
-    : await fetch(ENDPOINT(MODEL), {method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': key}, body: JSON.stringify(body)}); }
-  catch (e) { throw new Error('Could not reach the analysis service. Check the internet connection.'); }
+  const direct = () => fetch(ENDPOINT(MODEL), {method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': key}, body: JSON.stringify(body)});
+  try {
+    if (hosted){
+      r = await fetch('/api/analyze', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+      if ([404, 405, 501].includes(r.status)){
+        if (key) r = await direct();
+        else throw new Error('The analysis server was not found at /api/analyze. Open the site from its Vercel link (not a local server), and redeploy after the api folder is in the repository.');
+      }
+    } else r = await direct();
+  } catch (e) { if (e.message.startsWith('The analysis server')) throw e; throw new Error('Could not reach the analysis service. Check the internet connection.'); }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(r.status === 500 && hosted ? 'The server is not configured yet (missing key).' : r.status === 413 ? 'The images are too large. Try smaller images.' : r.status === 400 || r.status === 403 ? 'The access key was not accepted. Check it in the setup panel.' : r.status === 429 ? 'Too many requests right now. Wait a minute and try again.' : 'The analysis failed (error ' + r.status + '). Please try again.');
   const txt = ((((data.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('');
